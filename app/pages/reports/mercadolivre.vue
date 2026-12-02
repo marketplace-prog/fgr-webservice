@@ -296,7 +296,7 @@ function fmtPct(val: number | null | undefined, digits = 1): string {
       </div>
 
       <div v-if="connection?.connected" class="flex flex-wrap items-center gap-2">
-        <Button size="sm" :disabled="syncing" @click="handleSync">
+        <Button size="sm" :disabled="syncing" @click="handleSync()">
           <RefreshCw class="mr-1.5 size-4" :class="{ 'animate-spin': syncing }" />
           {{ syncing ? 'Sincronizando...' : 'Sincronizar agora' }}
         </Button>
