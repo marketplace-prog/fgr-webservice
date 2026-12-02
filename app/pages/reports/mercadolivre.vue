@@ -415,9 +415,8 @@ function fmtPct(val: number | null | undefined, digits = 1): string {
                   </button>
                 </TooltipTrigger>
                 <TooltipContent class="max-w-72 text-left">
-                  Soma os valores dos pedidos com status “pago” no período selecionado. Pedidos
-                  cancelados ficam fora. O painel do Mercado Livre pode usar filtros ou datas de
-                  referência diferentes.
+                  Soma o valor dos pedidos pagos pela data de confirmação da venda (date_closed),
+                  considerando o calendário de São Paulo. Pedidos cancelados ficam fora.
                 </TooltipContent>
               </Tooltip>
             </div>

@@ -18,6 +18,17 @@ const LOGISTIC_LABELS: Record<MlLogisticCategory, string> = {
 }
 
 export const ML_ORDER_SYNC_BATCH_SIZE = 50
+const ML_BUSINESS_TIME_ZONE = 'America/Sao_Paulo'
+const mlCalendarDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ML_BUSINESS_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+const mlTimeZoneOffsetFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: ML_BUSINESS_TIME_ZONE,
+  timeZoneName: 'longOffset',
+})
 
 export function normalizeMlSyncDaysBack(value: unknown): number | null {
   const daysBack = value === undefined || value === null ? 90 : Number(value)
@@ -86,6 +97,62 @@ function isValidIsoDate(value: string | undefined): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
+export function getMlDateInSaoPaulo(value: string | null | undefined): string | null {
+  if (!value) return null
+
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return null
+
+  return mlCalendarDateFormatter.format(date)
+}
+
+function getMlTimeZoneOffsetMs(timestamp: number): number {
+  const offsetLabel = mlTimeZoneOffsetFormatter
+    .formatToParts(new Date(timestamp))
+    .find((part) => part.type === 'timeZoneName')?.value
+  const match = offsetLabel?.match(/^GMT(?:(\+|-)(\d{1,2})(?::(\d{2}))?)?$/)
+
+  if (!match) {
+    throw new RangeError(`Fuso horário inválido para data do Mercado Livre: ${offsetLabel ?? ''}`)
+  }
+
+  const sign = match[1] === '-' ? -1 : 1
+  const hours = Number(match[2] ?? 0)
+  const minutes = Number(match[3] ?? 0)
+  return sign * (hours * 60 + minutes) * 60_000
+}
+
+function getMlStartOfDayUtc(date: string): string {
+  const utcMidnight = new Date(`${date}T00:00:00.000Z`).getTime()
+  let instant = utcMidnight
+
+  // Re-evaluate after applying the zone offset so the offset comes from the target local day.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const nextInstant = utcMidnight - getMlTimeZoneOffsetMs(instant)
+    if (nextInstant === instant) break
+    instant = nextInstant
+  }
+
+  return new Date(instant).toISOString()
+}
+
+export function getMlDateRangeUtcBounds(
+  dateFrom: string,
+  dateTo: string,
+): { from: string; toExclusive: string } {
+  if (!isValidIsoDate(dateFrom) || !isValidIsoDate(dateTo) || dateFrom > dateTo) {
+    throw new RangeError('Intervalo de datas do Mercado Livre inválido.')
+  }
+
+  const nextDay = new Date(`${dateTo}T00:00:00.000Z`)
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1)
+
+  return {
+    from: getMlStartOfDayUtc(dateFrom),
+    toExclusive: getMlStartOfDayUtc(nextDay.toISOString().slice(0, 10)),
+  }
+}
+
 export function getReputationLabel(
   levelId: string | null | undefined,
   powerSellerStatus: string | null | undefined,
@@ -126,10 +193,11 @@ export function resolveMlDateRange(
       : { dateFrom: customTo, dateTo: customFrom }
   }
 
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  const today = mlCalendarDateFormatter.format(now)
+  const end = new Date(`${today}T00:00:00.000Z`)
 
   if (range === 'month') {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+    const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1))
     return { dateFrom: toIsoDate(start), dateTo: toIsoDate(end) }
   }
 
@@ -234,8 +302,8 @@ export function aggregateMlDashboard(params: {
     totalShippingCost += shipping
     netRevenue += net
 
-    const dateKey = order.date_created.slice(0, 10)
-    const point = dailyMap.get(dateKey)
+    const dateKey = getMlDateInSaoPaulo(order.date_closed ?? order.date_created)
+    const point = dateKey ? dailyMap.get(dateKey) : undefined
     if (point) {
       point.grossRevenue += gross
       point.netRevenue += net

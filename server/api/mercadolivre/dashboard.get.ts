@@ -8,7 +8,11 @@ import type {
   MlOrderItemSnapshot,
   MlOrderRecord,
 } from '~~/shared/types/mercadolivre'
-import { aggregateMlDashboard, resolveMlDateRange } from '~~/shared/utils/mercadolivre'
+import {
+  aggregateMlDashboard,
+  getMlDateRangeUtcBounds,
+  resolveMlDateRange,
+} from '~~/shared/utils/mercadolivre'
 import { getActiveMlConnection, toMlConnectionSummary } from '~~/server/utils/mercadolivre-api'
 
 const VALID_RANGES: MlDashboardRange[] = ['7d', '30d', 'month', '90d', 'custom']
@@ -40,19 +44,18 @@ export default defineEventHandler(async (event): Promise<MlDashboardResponse> =>
   }
 
   const { dateFrom, dateTo } = resolveMlDateRange(range, customFrom, customTo)
-  const fromIso = `${dateFrom}T00:00:00.000Z`
-  const toIso = `${dateTo}T23:59:59.999Z`
+  const dateBounds = getMlDateRangeUtcBounds(dateFrom, dateTo)
 
   const [ordersRes, itemsRes, adsRes] = await Promise.all([
     supabase
       .from('ml_orders')
       .select(
-        'order_id, seller_id, date_created, status, total_amount, paid_amount, sale_fee, shipping_cost, net_amount, logistic_type, shipping_status, items',
+        'order_id, seller_id, date_created, date_closed, status, total_amount, paid_amount, sale_fee, shipping_cost, net_amount, logistic_type, shipping_status, items',
       )
       .eq('seller_id', connectionRow.seller_id)
-      .gte('date_created', fromIso)
-      .lte('date_created', toIso)
-      .order('date_created', { ascending: true }),
+      .gte('date_closed', dateBounds.from)
+      .lt('date_closed', dateBounds.toExclusive)
+      .order('date_closed', { ascending: true }),
     supabase
       .from('ml_items')
       .select(
@@ -94,6 +97,7 @@ export default defineEventHandler(async (event): Promise<MlDashboardResponse> =>
     order_id: row.order_id,
     seller_id: row.seller_id,
     date_created: row.date_created,
+    date_closed: row.date_closed,
     status: row.status,
     total_amount: Number(row.total_amount),
     paid_amount: Number(row.paid_amount),

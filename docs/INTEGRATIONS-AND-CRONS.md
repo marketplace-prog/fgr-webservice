@@ -24,6 +24,9 @@
 - A carga inicial busca até 90 dias. Cada chamada à rota `/api/mercadolivre/sync` processa no máximo 500 pedidos para manter o trabalho dentro do limite da função serverless e retorna `nextOrderOffset` quando há mais resultados.
 - O painel continua os lotes automaticamente quando a sincronização fica parcial; o botão **Sincronizar agora** também percorre todos os offsets, mantendo fixa a data inicial durante o processo.
 - Os pedidos são paginados em ordem cronológica crescente. Anúncios e Product Ads são atualizados apenas no primeiro lote; falhas na consulta de Product Ads são registradas no log do servidor e exibidas como aviso no painel. A consulta de métricas de Product Ads cobre até 60 dias.
+- No dashboard, pedidos pagos e receita bruta são filtrados pela data de confirmação
+  (`date_closed`) no fuso `America/Sao_Paulo`. Os limites do período são convertidos em instantes
+  UTC; os valores brutos continuam somando `total_amount` de cada pedido.
 - A rota de cron continua sincronizando a janela recente de 14 dias em uma chamada por execução.
 
 ## Base de integração Firebird

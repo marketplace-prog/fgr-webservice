@@ -16,6 +16,8 @@ import {
   formatMlSyncStageError,
   formatLogisticLabel,
   getMlCurrentPageNumber,
+  getMlDateInSaoPaulo,
+  getMlDateRangeUtcBounds,
   getNextMlOrderOffset,
   getReputationLabel,
   normalizeMlSyncDateFrom,
@@ -66,6 +68,19 @@ describe('Mercado Livre utils', () => {
     })
   })
 
+  test('resolves rolling ranges using the São Paulo calendar date', () => {
+    const ref = new Date('2026-12-02T02:00:00.000Z')
+
+    expect(resolveMlDateRange('7d', undefined, undefined, ref)).toEqual({
+      dateFrom: '2026-11-25',
+      dateTo: '2026-12-01',
+    })
+    expect(resolveMlDateRange('month', undefined, undefined, ref)).toEqual({
+      dateFrom: '2026-12-01',
+      dateTo: '2026-12-01',
+    })
+  })
+
   test('falls back to the default range when a custom date is missing or invalid', () => {
     const ref = new Date('2026-11-27T12:00:00.000Z')
 
@@ -76,6 +91,19 @@ describe('Mercado Livre utils', () => {
     expect(resolveMlDateRange('custom', '2026-11-01', undefined, ref)).toEqual({
       dateFrom: '2026-10-29',
       dateTo: '2026-11-27',
+    })
+  })
+
+  test('converts Mercado Livre timestamps to São Paulo calendar dates', () => {
+    expect(getMlDateInSaoPaulo('2026-12-01T02:59:59.999Z')).toBe('2026-11-30')
+    expect(getMlDateInSaoPaulo('2026-12-01T03:00:00.000Z')).toBe('2026-12-01')
+    expect(getMlDateInSaoPaulo('invalid')).toBeNull()
+  })
+
+  test('converts inclusive São Paulo date ranges to UTC instants', () => {
+    expect(getMlDateRangeUtcBounds('2026-12-01', '2026-12-02')).toEqual({
+      from: '2026-12-01T03:00:00.000Z',
+      toExclusive: '2026-12-03T03:00:00.000Z',
     })
   })
 
@@ -305,5 +333,38 @@ describe('Mercado Livre utils', () => {
     expect(result.logisticBreakdown[0]?.category).toBe('full')
     expect(result.topProducts[0]?.unitsSold).toBe(2)
     expect(result.attentionItems).toHaveLength(1)
+  })
+
+  test('aggregates a paid order on its São Paulo confirmation date', () => {
+    const dashboard = aggregateMlDashboard({
+      range: 'custom',
+      dateFrom: '2026-12-01',
+      dateTo: '2026-12-01',
+      orders: [
+        {
+          order_id: 1003,
+          seller_id: 99,
+          date_created: '2026-12-02T04:00:00.000Z',
+          date_closed: '2026-12-02T02:59:59.000Z',
+          status: 'paid',
+          total_amount: 100,
+          paid_amount: 100,
+          sale_fee: 10,
+          shipping_cost: 0,
+          net_amount: 90,
+          logistic_type: null,
+          shipping_status: null,
+          items: [],
+        },
+      ],
+      items: [],
+      adsDaily: [],
+    })
+
+    expect(dashboard.kpis.paidOrdersCount).toBe(1)
+    expect(dashboard.kpis.grossRevenue).toBe(100)
+    expect(dashboard.dailySeries[0]?.date).toBe('2026-12-01')
+    expect(dashboard.dailySeries[0]?.ordersCount).toBe(1)
+    expect(dashboard.dailySeries[0]?.grossRevenue).toBe(100)
   })
 })

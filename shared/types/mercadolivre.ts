@@ -37,6 +37,7 @@ export interface MlOrderRecord {
   order_id: number
   seller_id: number
   date_created: string
+  date_closed?: string | null
   status: string
   total_amount: number
   paid_amount: number
