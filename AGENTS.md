@@ -1,6 +1,6 @@
 # AGENTS.md — Guia do Desenvolvedor e Fonte Única de Verdade
 
-> **Última revisão:** 27 de novembro de 2026
+> **Última revisão:** 8 de dezembro de 2026
 > **Aviso obrigatório:** Se você alterar a stack, a estrutura de diretórios, schemas ou fluxos de integração/cron, atualize este arquivo e os documentos em `docs/` no mesmo commit.
 
 ---
@@ -16,6 +16,25 @@ O **`fgr-webservice`** (FGR Sports) é um monorail fullstack construído em **Nu
 5. **Integração futura Firebird:** base privada de configuração Nitro e contratos TypeScript em `shared/types/firebird.ts`; ainda sem driver, conexão ou modelos de tabelas.
 
 **Nicho:** esporte e equipamentos esportivos. A identidade visual FGR usa azul `#035096` como cor primária e laranja `#fe3e00` como cor de destaque, registrados como tokens semânticos em `app/assets/css/tailwind.css`.
+
+---
+
+## Fluxo de Trabalho em Equipe e Pull Requests (Obrigatório)
+
+> [!IMPORTANT]
+> **Todas as novas features, correções e alterações de comportamento DEVEM ser entregues via Pull Request para `main`.** Nunca faça commit ou push direto em `main` (branch de produção com deploy automático na Vercel).
+
+Esta regra é compartilhada entre todos os agentes ([`.agents/rules/team-workflow.md`](./.agents/rules/team-workflow.md), [`.agent/rules/team-workflow.md`](./.agent/rules/team-workflow.md), [`.claude/rules/team-workflow.md`](./.claude/rules/team-workflow.md), [`GEMINI.md`](./GEMINI.md), [`CLAUDE.md`](./CLAUDE.md)) e colaboradores ([`CONTRIBUTING.md`](./CONTRIBUTING.md)):
+
+1. **Onboarding de novos agentes:** antes de editar, leia este `AGENTS.md`, `CONTRIBUTING.md`, as regras em `.agents/rules/` e os documentos relevantes em `docs/`. Verifique `git status` e o diff atual, preservando alterações locais de outros agentes/usuários.
+2. **Trabalho paralelo sem conflitos:** confirme o escopo, identifique arquivos compartilhados e divida tarefas independentes com fronteiras claras antes de editar os mesmos arquivos.
+3. **Branch dedicada e commits:** parta da `main` atualizada e crie uma branch curta (`feat/<nome>`, `fix/<nome>`, `docs/<nome>`, `chore/<nome>`). Faça commits pequenos em Conventional Commits.
+4. **Testes, documentação e checks pré-PR:** inclua testes `.test.ts` para mudanças de comportamento, atualize `docs/` e `AGENTS.md` quando mudar arquitetura/fluxos e execute:
+   - `bun run test`
+   - `bun run typecheck`
+   - `bunx eslint app server shared test`
+   - `bunx prettier --check app server shared test`
+5. **Pull Request, CI e revisão:** revise o `git diff`, abra o PR para `main` usando [`.github/pull_request_template.md`](./.github/pull_request_template.md) com evidências dos checks (e capturas de tela para UI), e aguarde o CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) e revisão antes do merge.
 
 ---
 
@@ -76,9 +95,12 @@ Valores extraídos diretamente de [package.json](file:///c:/Users/marke/OneDrive
 
 ```
 fgr-webservice/
+├── .agent/rules/                   # Espelho de regras para compatibilidade entre agentes
 ├── .agents/                        # Configurações de IA, skills e regras
-│   ├── rules/                      # Regras temáticas para assistentes (Antigravity/Cursor)
+│   ├── rules/                      # Regras temáticas (team-workflow, stack, UI, Supabase, integrações)
 │   └── skills/                     # Skills locais (Supabase, Postgres, etc.)
+├── .claude/                        # Regras (.claude/rules/) e skills para Claude Code
+├── .github/                        # Template de PR e workflow de CI (ci.yml)
 ├── app/                            # Camada Frontend (Nuxt 4 app directory)
 │   ├── app.vue                     # Componente raiz (<NuxtLayout>, <NuxtPage>, <Toaster>)
 │   ├── assets/css/tailwind.css     # Estilos globais, tokens @theme e CSS variables (oklch)
@@ -142,7 +164,10 @@ fgr-webservice/
 ├── .env.example                    # Exemplo de variáveis de ambiente necessárias
 ├── .prettierrc                     # Regras Prettier (sem ponto e vírgula, aspas simples)
 ├── components.json                 # Configuração do gerador shadcn-vue
+├── CLAUDE.md                       # Guia rápido para Claude Code
+├── CONTRIBUTING.md                 # Guia de contribuição e fluxo de Pull Request
 ├── eslint.config.mjs               # Configuração flat do ESLint com @nuxt/eslint
+├── GEMINI.md                       # Guia rápido para Gemini / Antigravity
 ├── nuxt.config.ts                  # Configuração global do Nuxt 4
 ├── package.json                    # Dependências e scripts do projeto
 ├── tsconfig.json                   # Configuração base de TypeScript
@@ -182,11 +207,12 @@ hospedeira por `postMessage`; não dependa de âncoras ou rolagem apenas dentro 
   - Páginas e rotas: `kebab-case.vue` (ex: `monitored-inventory.vue`).
   - Handlers de API Nitro: `kebab-case.<metodo>.ts` (ex: `pedido-registrado.post.ts`, `health.get.ts`).
 
-### Documentação e commits de features
+### Documentação, branches e Pull Requests de features
 
-- Toda feature deve atualizar a documentação correspondente em `docs/` no mesmo conjunto de mudanças.
-- Entregue cada feature em um commit próprio, com mensagem no padrão Conventional Commits e escopo claro (ex: `feat(inventory): allow choosing visible columns`).
-- Antes do commit, valide o comportamento e execute as verificações de tipo e lint do projeto.
+- Toda nova feature ou mudança de comportamento deve ser desenvolvida em branch própria (`feat/...`, `fix/...`, `docs/...`) a partir da `main` atualizada e entregue via **Pull Request** usando [`.github/pull_request_template.md`](./.github/pull_request_template.md). Nunca envie commits diretamente para `main`.
+- Toda feature deve atualizar a documentação correspondente em `docs/` (e `AGENTS.md` quando aplicável) no mesmo conjunto de mudanças.
+- Entregue cada mudança em commits coesos no padrão Conventional Commits com escopo claro (ex: `feat(inventory): allow choosing visible columns`).
+- Antes de abrir ou atualizar o PR, valide testes, tipos, lint e formatação (`bun run test`, `bun run typecheck`, `bunx eslint app server shared test`, `bunx prettier --check app server shared test`) e aguarde o CI e a revisão da equipe.
 
 ### Auto-Imports do Nuxt
 
