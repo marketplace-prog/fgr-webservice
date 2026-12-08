@@ -24,4 +24,4 @@ Adicione testes `.test.ts` próximos à lógica alterada. Mantenha TypeScript es
 
 Atualize os documentos relevantes em `docs/` quando mudar arquitetura, integrações, crons ou fluxos de usuário. Nunca inclua credenciais, tokens ou dados reais nos commits. Consulte [AGENTS.md](./AGENTS.md) para as convenções completas do projeto.
 
-Agentes que contribuam devem seguir também [o fluxo de trabalho em equipe](./.agents/rules/team-workflow.md), incluindo preservação de alterações existentes, divisão sem sobreposição e revisão do diff antes de abrir o PR.
+Agentes que contribuam devem seguir também [AGENTS.md](./AGENTS.md) e [a regra compartilhada de trabalho em equipe](./.agents/rules/team-workflow.md) (espelhada em [`.agent/rules/team-workflow.md`](./.agent/rules/team-workflow.md) e [`.claude/rules/team-workflow.md`](./.claude/rules/team-workflow.md)), incluindo preservação de alterações existentes, divisão sem sobreposição, revisão do diff e entrega obrigatória via Pull Request.
