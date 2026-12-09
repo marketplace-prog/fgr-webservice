@@ -15,6 +15,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate:firebird-schemas": "bun run scripts/generate-firebird-schemas.ts",
+    "billing": "bun run scripts/ml-billing.ts",
+    "billing:start": "bun run scripts/ml-billing-worker.ts",
+    "billing:dry-run": "bun run scripts/ml-billing-dry-run.ts",
+    "billing:console": "bun run scripts/ml-billing-console.ts",
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
@@ -30,6 +34,7 @@
     "echarts": "^6.1.0",
     "node-firebird": "2.21.0",
     "nuxt": "^4.5.2",
+    "pdf-lib": "1.17.1",
     "reka-ui": "^2.11.0",
     "shadcn-nuxt": "2.8.2",
     "tailwind-merge": "^3.7.0",

@@ -49,6 +49,10 @@ const data = {
           title: 'Mercado Livre',
           url: '/reports/mercadolivre',
         },
+        {
+          title: 'Faturamento ML (NF-e)',
+          url: '/reports/ml-billing',
+        },
       ],
     },
     // {

@@ -13,7 +13,8 @@ O **`fgr-webservice`** (FGR Sports) é um monorail fullstack construído em **Nu
 2. **Painel Administrativo & Gestão de Estoque:** Aplicação interna autenticada via Supabase para monitorar níveis mínimos de estoque de SKUs e alertar a equipe quando houver necessidade de reposição.
 3. **Relatório gerencial Mercado Livre:** Integração OAuth para pedidos, anúncios, métricas de Product Ads e desempenho de vendas. A sincronização de histórico é paginada em lotes de até 500 pedidos por chamada; o painel continua automaticamente enquanto a conexão estiver com status parcial.
 4. **Landing pages públicas:** Captura de leads por páginas `/lp/[slug]`, com cadastro server-side no Supabase e distribuição como Web Component.
-5. **Integração futura Firebird:** base privada de configuração Nitro e contratos TypeScript em `shared/types/firebird.ts`; ainda sem driver, conexão ou modelos de tabelas.
+5. **Faturamento automático Mercado Livre ➔ Magazord:** worker local (`bun run billing:start`, fora da Vercel) que captura envios de Coletas/Places com despacho no dia, fatura a NF-e na Magazord sem duplicar, confere o XML no ML, imprime DANFE (laser via IPP) e etiqueta ZPL (Zebra via RAW 9100) e mantém fila de exceções no Supabase; o painel `/reports/ml-billing` lista os envios e permite reprocessar exceções. Detalhes em [docs/INTEGRATIONS-AND-CRONS.md](./docs/INTEGRATIONS-AND-CRONS.md).
+6. **Integração futura Firebird:** base privada de configuração Nitro e contratos TypeScript em `shared/types/firebird.ts`; ainda sem driver, conexão ou modelos de tabelas.
 
 **Nicho:** esporte e equipamentos esportivos. A identidade visual FGR usa azul `#035096` como cor primária e laranja `#fe3e00` como cor de destaque, registrados como tokens semânticos em `app/assets/css/tailwind.css`.
 
@@ -75,19 +76,23 @@ Valores extraídos diretamente de [package.json](file:///c:/Users/marke/OneDrive
 > [!CAUTION]
 > **Use EXCLUSIVAMENTE o `bun`.** NUNCA execute `npm`, `yarn` ou `pnpm` neste repositório. O uso de outros gerenciadores corrompe o `bun.lock` e gera incompatibilidades de resolução de módulos.
 
-| Comando                | Descrição                                            |
-| :--------------------- | :--------------------------------------------------- |
-| `bun install`          | Instala dependências respeitando o `bun.lock`        |
-| `bun run dev`          | Inicia o servidor de desenvolvimento local           |
-| `bun run build`        | Compila a aplicação para produção com o Nitro        |
-| `bun run preview`      | Pré-visualiza localmente o build de produção         |
-| `bun run postinstall`  | Executa `nuxt prepare` para gerar tipos do Nuxt      |
-| `bun run lint`         | Executa a verificação do ESLint                      |
-| `bun run lint:fix`     | Corrige problemas automáticos de lint                |
-| `bun run test`         | Executa a suíte de testes automatizados com Bun      |
-| `bun run format`       | Formata o código com o Prettier                      |
-| `bun run format:check` | Valida se todos os arquivos estão formatados         |
-| `bun run typecheck`    | Executa a verificação estrita de tipos via `vue-tsc` |
+| Comando                   | Descrição                                                |
+| :------------------------ | :------------------------------------------------------- |
+| `bun install`             | Instala dependências respeitando o `bun.lock`            |
+| `bun run dev`             | Inicia o servidor de desenvolvimento local               |
+| `bun run build`           | Compila a aplicação para produção com o Nitro            |
+| `bun run preview`         | Pré-visualiza localmente o build de produção             |
+| `bun run postinstall`     | Executa `nuxt prepare` para gerar tipos do Nuxt          |
+| `bun run lint`            | Executa a verificação do ESLint                          |
+| `bun run lint:fix`        | Corrige problemas automáticos de lint                    |
+| `bun run test`            | Executa a suíte de testes automatizados com Bun          |
+| `bun run format`          | Formata o código com o Prettier                          |
+| `bun run format:check`    | Valida se todos os arquivos estão formatados             |
+| `bun run typecheck`       | Executa a verificação estrita de tipos via `vue-tsc`     |
+| `bun run billing`         | Menu do faturamento: console, envio único, lote, dry-run |
+| `bun run billing:start`   | Sobe o worker local de faturamento ML ➔ Magazord         |
+| `bun run billing:dry-run` | Mostra o que seria faturado hoje, sem gravar nada        |
+| `bun run billing:console` | Worker de faturamento com painel interativo no terminal  |
 
 ---
 
@@ -148,14 +153,16 @@ fgr-webservice/
 │   │   └── webhook/
 │   │       ├── pedido-registrado.post.ts  # Webhook novo pedido Magazord
 │   │       └── pedido-alterado.post.ts    # Webhook atualização pedido Magazord
+│   ├── ml-billing/                 # Núcleo do worker ML ➔ Magazord: captura, faturamento, XML/impressão (não é rota)
 │   └── utils/
 │       ├── magazord-api.ts         # URL HTTPS e autenticação Basic compartilhadas da Magazord
+│       ├── ml-billing-auth.ts      # Sessão obrigatória + service role para /api/ml-billing/*
 │       └── stock-service.ts        # Serviço de consulta de estoque e alertas Discord
 ├── shared/                         # Código compartilhado (auto-importado no app e server)
 │   ├── schemas/                    # Schemas Zod de validação (inventory, login)
 │   ├── types/                      # Tipagens TypeScript (magazord.ts, firebird.ts, database.types.ts)
 │   └── utils/                      # Funções utilitárias puras (magazord.ts)
-├── scripts/                        # Scripts de manutenção de schemas externos
+├── scripts/                        # Scripts de manutenção e worker local (ml-billing-worker.ts)
 ├── supabase/                       # Migrações e esquemas do Supabase
 │   └── migrations/
 │       └── 20261019_create_stock_monitors.sql # Tabela stock_monitors com RLS
@@ -374,6 +381,7 @@ As variáveis necessárias estão registradas no [.env.example](file:///c:/Users
 | `FIREBIRD_PASSWORD`             | Privado/Server | Senha do usuário Firebird                                                                                                           |
 | `FIREBIRD_ROLE`                 | Privado/Server | Role Firebird opcional                                                                                                              |
 | `FIREBIRD_CHARSET`              | Privado/Server | Charset da conexão (padrão `UTF8`)                                                                                                  |
+| `ML_BILLING_*`                  | Worker local   | Configuração do faturamento ML ➔ Magazord (modo seguro, entidade de faturamento, intervalos, alertas); ver `.env.example`           |
 | `CRON_SECRET`                   | Privado/Server | _TODO: confirmar com o time_ — Token para proteger a rota do cron da Vercel                                                         |
 
 ---

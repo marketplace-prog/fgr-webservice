@@ -6,18 +6,19 @@
 
 ## 1. Tabela Resumo das Integrações
 
-| Nome / Recurso                   | Rota / Arquivo                     | Método | Chamador                              | Autenticação                               | Efeito Colateral                                |
-| :------------------------------- | :--------------------------------- | :----- | :------------------------------------ | :----------------------------------------- | :---------------------------------------------- |
-| **Novo Pedido Magazord**         | `/api/webhook/pedido-registrado`   | `POST` | Magazord Webhook Engine               | Aberta _(TODO: confirmar segredo)_         | Embed Discord (`DISCORD_WEBHOOK_NOVOS_PEDIDOS`) |
-| **Atualização de Pedido**        | `/api/webhook/pedido-alterado`     | `POST` | Magazord Webhook Engine               | Aberta _(TODO: confirmar segredo)_         | Embed Discord (`DISCORD_WEBHOOK_ATUALIZACOES`)  |
-| **Checagem de Estoque (Cron)**   | `/api/cron/check-stock`            | `GET`  | Vercel Cron (`0 10 * * *`, 07:00 BRT) | Bearer Token _(TODO: validar CRON_SECRET)_ | Embed Discord (`DISCORD_WEBHOOK_ESTOQUE_BAIXO`) |
-| **Verificar Estoque Agora**      | `/api/inventory/check-single`      | `POST` | Painel Web (Autenticado)              | Cookie / Sessão Supabase                   | Atualiza linha e alerta Discord se $\le$ mínimo |
-| **Health Check**                 | `/api/health`                      | `GET`  | Monitoramento externo / Uptime        | Nenhuma (Pública)                          | Retorna `{ status: 'ok', time }`                |
-| **Cadastro de lead da landing**  | `/api/public/landing-leads`        | `POST` | Landing pública / Web Component       | Validação Zod server-side + service role   | Grava lead em `landing_page_leads`              |
-| **Rastreio de Frete Storefront** | `public/track-shipping-request.js` | N/A    | Script no browser do cliente          | Nenhuma                                    | Evento `calculate_shipping` no GA4 dataLayer    |
-| **OAuth Mercado Livre**          | `/api/mercadolivre/auth-url` e `/api/mercadolivre/callback` | `GET` | Painel Web (Autenticado) | Sessão Supabase + cookie `ml_oauth_state` | Salva tokens OAuth em `ml_connections` e sincroniza |
-| **Dashboard & Sync Mercado Livre** | `/api/mercadolivre/dashboard` (`GET`) / `/api/mercadolivre/sync` (`POST`) | `GET`/`POST` | Painel Web (Autenticado) | Sessão Supabase | Consulta/atualiza pedidos, anúncios, ADS e canal `mercadolivre` |
-| **Sync Mercado Livre (Cron)**    | `/api/cron/sync-mercadolivre`      | `GET`  | Vercel Cron (`0 11 * * *`, 08:00 BRT) | `serverSupabaseServiceRole`                | Sincroniza últimos 14 dias do ML e atualiza faturamento |
+| Nome / Recurso                     | Rota / Arquivo                                                            | Método              | Chamador                                            | Autenticação                                     | Efeito Colateral                                                |
+| :--------------------------------- | :------------------------------------------------------------------------ | :------------------ | :-------------------------------------------------- | :----------------------------------------------- | :-------------------------------------------------------------- |
+| **Novo Pedido Magazord**           | `/api/webhook/pedido-registrado`                                          | `POST`              | Magazord Webhook Engine                             | Aberta _(TODO: confirmar segredo)_               | Embed Discord (`DISCORD_WEBHOOK_NOVOS_PEDIDOS`)                 |
+| **Atualização de Pedido**          | `/api/webhook/pedido-alterado`                                            | `POST`              | Magazord Webhook Engine                             | Aberta _(TODO: confirmar segredo)_               | Embed Discord (`DISCORD_WEBHOOK_ATUALIZACOES`)                  |
+| **Checagem de Estoque (Cron)**     | `/api/cron/check-stock`                                                   | `GET`               | Vercel Cron (`0 10 * * *`, 07:00 BRT)               | Bearer Token _(TODO: validar CRON_SECRET)_       | Embed Discord (`DISCORD_WEBHOOK_ESTOQUE_BAIXO`)                 |
+| **Verificar Estoque Agora**        | `/api/inventory/check-single`                                             | `POST`              | Painel Web (Autenticado)                            | Cookie / Sessão Supabase                         | Atualiza linha e alerta Discord se $\le$ mínimo                 |
+| **Health Check**                   | `/api/health`                                                             | `GET`               | Monitoramento externo / Uptime                      | Nenhuma (Pública)                                | Retorna `{ status: 'ok', time }`                                |
+| **Cadastro de lead da landing**    | `/api/public/landing-leads`                                               | `POST`              | Landing pública / Web Component                     | Validação Zod server-side + service role         | Grava lead em `landing_page_leads`                              |
+| **Rastreio de Frete Storefront**   | `public/track-shipping-request.js`                                        | N/A                 | Script no browser do cliente                        | Nenhuma                                          | Evento `calculate_shipping` no GA4 dataLayer                    |
+| **OAuth Mercado Livre**            | `/api/mercadolivre/auth-url` e `/api/mercadolivre/callback`               | `GET`               | Painel Web (Autenticado)                            | Sessão Supabase + cookie `ml_oauth_state`        | Salva tokens OAuth em `ml_connections` e sincroniza             |
+| **Dashboard & Sync Mercado Livre** | `/api/mercadolivre/dashboard` (`GET`) / `/api/mercadolivre/sync` (`POST`) | `GET`/`POST`        | Painel Web (Autenticado)                            | Sessão Supabase                                  | Consulta/atualiza pedidos, anúncios, ADS e canal `mercadolivre` |
+| **Faturamento ML ➔ Magazord**      | `scripts/ml-billing-worker.ts` e `/api/ml-billing/*`                      | Loop / `GET`/`POST` | Worker local (`bun run billing:start`) e Painel Web | Service role (worker) / Sessão Supabase (painel) | Emite NF-e na Magazord e grava `ml_billing_shipments`           |
+| **Sync Mercado Livre (Cron)**      | `/api/cron/sync-mercadolivre`                                             | `GET`               | Vercel Cron (`0 11 * * *`, 08:00 BRT)               | `serverSupabaseServiceRole`                      | Sincroniza últimos 14 dias do ML e atualiza faturamento         |
 
 ### Sincronização gerencial Mercado Livre
 
@@ -28,6 +29,122 @@
   (`date_closed`) no fuso `America/Sao_Paulo`. Os limites do período são convertidos em instantes
   UTC; os valores brutos continuam somando `total_amount` de cada pedido.
 - A rota de cron continua sincronizando a janela recente de 14 dias em uma chamada por execução.
+
+## Faturamento automático Mercado Livre ➔ Magazord (worker local)
+
+Envios de **Coletas** (`cross_docking`), **Places** (`xd_drop_off`) e **Coleta Rápida**
+(`xd_same_day`) com despacho no dia são faturados na Magazord sem faturar duas vezes, com fila de
+exceções e alerta. Na etapa 2 o worker confere no ML o XML que a Magazord envia sozinha e imprime
+o DANFE (PDF da Magazord, via IPP na laser) e a etiqueta (ZPL do ML, via RAW 9100 na Zebra).
+
+- **Onde roda:** processo contínuo fora da Vercel (`bun run billing:start`), em um PC/servidor da
+  empresa. Não há rota de cron: os ciclos são `setInterval` sem sobreposição. A Vercel só serve a
+  tela e as rotas de consulta.
+- **Código:** regras puras em `shared/utils/ml-billing.ts` (testadas em `test/ml-billing.test.ts`);
+  núcleo do worker em `server/ml-billing/` (pasta não roteada pelo Nitro); entradas em
+  `scripts/ml-billing-worker.ts`, `scripts/ml-billing-console.ts`, `scripts/ml-billing-dry-run.ts`
+  e o menu `scripts/ml-billing.ts`. Etapa 2 em `server/ml-billing/fulfillment.ts` e impressão em
+  `server/ml-billing/printers.ts` (testada em `test/ml-billing-printers.test.ts`).
+- **Banco:** migração `20261208160000_create_ml_billing_tables.sql` cria `ml_billing_shipments`
+  (uma linha por envio: idempotência + fila) e `ml_billing_events` (auditoria). RLS habilitado,
+  leitura para `authenticated`, escrita só com service role.
+- **Token do ML:** usa a mesma linha de `ml_connections` do painel (conexão feita em
+  `/reports/mercadolivre`). O worker renova o token quando faltam menos de 10 min e grava o novo par.
+  O `refresh_token` do ML é de uso único: se receber `invalid_grant`, o worker relê a linha e usa o
+  token que outro processo (painel/cron) acabou de gravar. Não conecte o worker a outra concessão do
+  mesmo app.
+
+### Fluxo
+
+```
+ a cada 2,5 min                         a cada 1 min
+┌──────────────┐  READY_TO_INVOICE  ┌───────────────────────────────┐
+│ ingest       │ ─────────────────▶ │ invoice                       │
+│ ML /orders   │  (despacho hoje)   │ reconfirma ML → acha pedido   │
+│ → /shipments │                    │ Magazord → já tem NF? → valida│
+│ → /sla       │  PENDING_SLA       │ → fatura → AWAITING_NFE       │
+└──────────────┘  (despacho futuro) │ → chave da NF → INVOICED      │
+                                    └──────────────┬────────────────┘
+                                                   │ 4xx/422, NF denegada,
+                                                   ▼ timeout, falhas repetidas
+                                             ERROR_MANUAL + alerta
+
+ a cada 30 s (fulfillment)
+ INVOICED ──▶ XML_SENT ──────────▶ READY_TO_PRINT ──────────────▶ PRINTED
+  (ML mostra a chave   (ML libera a etiqueta:   (DANFE PDF Magazord → IPP laser;
+   da NF / saiu de      substatus ready_to_print)  etiqueta ZPL do ML → RAW 9100 Zebra)
+   invoice_pending)
+  XML não chega em ML_BILLING_XML_WAIT_TIMEOUT_MINUTES, envio cancelado com NF,
+  falha de impressão após as tentativas → ERROR_MANUAL + alerta
+```
+
+- **Entra no fluxo:** logística permitida, `ready_to_ship/invoice_pending` e `expected_date` do SLA
+  hoje ou antes (fuso de São Paulo). Sem SLA calculado, fatura para não perder o prazo.
+- **Ignorado (`SKIPPED`):** fulfillment, outras logísticas, cancelados, já despachados e envios cuja
+  NF já foi importada. `buffering`/`pending`/`handling` são reavaliados a cada ciclo.
+- **Carrinho (pack):** uma linha por envio; o pedido Magazord é procurado por `codigoMarketplace`
+  = `pack_id` e depois por cada `order_id`.
+- **Idempotência:** `ml_shipment_id` é único e cada etapa pega a linha com trava atômica
+  (`locked_until`). Antes de faturar o pedido é consultado na Magazord: com NF (situação 6/7/8 e
+  chave) ou em "Faturamento Iniciado" (23) não é faturado de novo. Se o POST de faturamento der
+  timeout/5xx, **o POST não é repetido**: o envio vai para `AWAITING_NFE`; sem NF até
+  `ML_BILLING_NFE_WAIT_TIMEOUT_MINUTES` vira exceção.
+- **Modo seguro:** com `ML_BILLING_INVOICE_ENABLED=false` (padrão) tudo roda, inclusive o
+  `validate` da Magazord; só o faturamento não acontece. O que seria feito fica em
+  `dry_run_result` e no histórico.
+- **XML (etapa 2):** a Magazord envia o XML ao ML automaticamente após a autorização. O worker só
+  confere (`/shipments/:id/invoice_data` com a mesma chave, ou envio fora de `invoice_pending`).
+  A API da Magazord não oferece download do XML; se ele não chegar no prazo, vira exceção para
+  envio manual pelo painel do ML.
+- **Impressão:** baixa o DANFE (`GET /v2/faturamento/notaFiscal/:id/danfe/pdf`, base64) e a
+  etiqueta (`GET /shipment_labels?response_type=zpl2`, zip com o ZPL) **antes** de imprimir; manda o
+  DANFE e depois a etiqueta. Baixar a etiqueta marca o envio como `printed` no ML. Falha antes de
+  imprimir repete com backoff; se o DANFE saiu e a etiqueta falhou, vira exceção (sem reimprimir o
+  DANFE sozinho). Com `ML_BILLING_PRINT_ENABLED=false` os envios param em `READY_TO_PRINT` e são
+  impressos pelo menu. Envios já despachados por fora vão direto para `PRINTED` sem imprimir.
+- **Margem do DANFE:** o PDF da Magazord vai até a borda do A4 e a laser não imprime ~4 mm da borda
+  (a HP ignora `print-scaling` em PDF direto). Antes de imprimir, o worker reduz e centraliza cada
+  página com `pdf-lib`, deixando `ML_BILLING_DANFE_MARGIN_MM` (padrão 6 mm) livres em volta.
+- **Reprocessar exceção com NF-e emitida** volta para `INVOICED` (confere XML e imprime), nunca
+  para faturar de novo.
+
+### Rotas do painel (sessão Supabase obrigatória)
+
+| Rota                                           | Método | Efeito                                                                      |
+| :--------------------------------------------- | :----- | :-------------------------------------------------------------------------- |
+| `/api/ml-billing/summary`                      | `GET`  | Contagem por status e última atividade                                      |
+| `/api/ml-billing/shipments?status=&limit=`     | `GET`  | Lista envios (sem `status`, exclui `SKIPPED`)                               |
+| `/api/ml-billing/shipments/:shipmentId/events` | `GET`  | Histórico de um envio                                                       |
+| `/api/ml-billing/shipments/:shipmentId/retry`  | `POST` | `ERROR_MANUAL` ➔ `READY_TO_INVOICE` (ou `INVOICED` se já tem NF-e) + evento |
+
+### Operação
+
+1. Configure no `.env` da máquina do worker: `SUPABASE_URL`, `NUXT_SUPABASE_SECRET_KEY`,
+   `ML_CLIENT_ID`, `ML_CLIENT_SECRET`, `MAGAZORD_API_*` e as variáveis `ML_BILLING_*` do
+   `.env.example` (`ML_BILLING_MZ_ENTIDADE_FATURAMENTO_ID` é obrigatória para faturar).
+2. Aplique a migração no Supabase e conecte o ML em `/reports/mercadolivre`, se ainda não estiver.
+3. `bun run billing:dry-run` mostra o que seria faturado hoje, sem gravar nada.
+4. `bun run billing:console` sobe o worker em modo seguro com um painel no terminal: estado e
+   contagem regressiva dos ciclos, fila no Supabase, validade do token do ML e atividade recente.
+   Atalhos: `c` captura agora, `f` fatura agora, `i` confere XML/imprime, `d` dry-run, `p` pausa/retoma, `l` limpa a
+   atividade, `q` sai. `bun run billing:start` roda os mesmos ciclos só com log em JSON (para
+   rodar como serviço). Rode apenas um dos dois por vez. Acompanhe também `/reports/ml-billing` e
+   `logs/ml-billing.log` por alguns dias e compare com o painel do ML.
+5. Troque `ML_BILLING_INVOICE_ENABLED=true`, reinicie e acompanhe o primeiro pedido até `INVOICED`.
+6. `bun run billing` abre um menu que reúne tudo: console ao vivo, faturar um envio (pelo ID do
+   envio, pack ou pedido do ML, com opção de antecipar o SLA ou reprocessar uma exceção), faturar
+   em lote (tudo que está pronto ou uma lista colada de IDs), dry-run e worker contínuo. Ele usa as
+   mesmas travas e transições do worker e pede confirmação antes de emitir qualquer NF-e.
+   A opção 6 imprime ou reimprime DANFE e etiqueta (um envio ou todos os pendentes, incluindo os que
+   ainda aguardam a NF-e). Ao fim de um faturamento em lote o menu espera as NF-e serem autorizadas
+   (até 3 min) e oferece imprimir; o que não fechar nesse prazo só anda com o worker/console rodando.
+7. Impressoras: preencha `ML_BILLING_DANFE_PRINTER_IPP_URL` (laser que aceite PDF por IPP, ex.
+   `http://IP:631/ipp/print`) e `ML_BILLING_LABEL_PRINTER_HOST` (Zebra ZPL, porta 9100). Use IP
+   fixo ou reserva no DHCP para as duas. Depois ligue `ML_BILLING_PRINT_ENABLED=true` e reinicie.
+
+> A partir de **01/01/2027** o ML compara o valor da NF-e com o valor pago pelo comprador: diferenças
+> acima do limite bloqueiam a importação. Isso afeta a etapa 2 e pode exigir ajuste do valor na
+> emissão da Magazord (acréscimos de parcelamento).
 
 ## Base de integração Firebird
 

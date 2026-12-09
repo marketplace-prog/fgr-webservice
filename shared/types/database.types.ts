@@ -441,6 +441,117 @@ export interface Database {
         }
         Relationships: []
       }
+      ml_billing_shipments: {
+        Row: {
+          id: number
+          ml_shipment_id: string
+          ml_pack_id: string | null
+          ml_order_ids: string[]
+          mz_codigo_pedido: string | null
+          mz_pedido_rastreio_id: number | null
+          logistic_type: string | null
+          ml_status: string | null
+          ml_substatus: string | null
+          sla_expected_date: string | null
+          sla_status: string | null
+          workflow_status: string
+          attempts: number
+          next_attempt_at: string | null
+          locked_until: string | null
+          invoice_requested_at: string | null
+          nfe_chave: string | null
+          nfe_numero: string | null
+          nfe_id: number | null
+          last_error: string | null
+          last_error_payload: Json | null
+          dry_run_result: string | null
+          printed_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          ml_shipment_id: string
+          ml_pack_id?: string | null
+          ml_order_ids?: string[]
+          mz_codigo_pedido?: string | null
+          mz_pedido_rastreio_id?: number | null
+          logistic_type?: string | null
+          ml_status?: string | null
+          ml_substatus?: string | null
+          sla_expected_date?: string | null
+          sla_status?: string | null
+          workflow_status?: string
+          attempts?: number
+          next_attempt_at?: string | null
+          locked_until?: string | null
+          invoice_requested_at?: string | null
+          nfe_chave?: string | null
+          nfe_numero?: string | null
+          nfe_id?: number | null
+          last_error?: string | null
+          last_error_payload?: Json | null
+          dry_run_result?: string | null
+          printed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          ml_shipment_id?: string
+          ml_pack_id?: string | null
+          ml_order_ids?: string[]
+          mz_codigo_pedido?: string | null
+          mz_pedido_rastreio_id?: number | null
+          logistic_type?: string | null
+          ml_status?: string | null
+          ml_substatus?: string | null
+          sla_expected_date?: string | null
+          sla_status?: string | null
+          workflow_status?: string
+          attempts?: number
+          next_attempt_at?: string | null
+          locked_until?: string | null
+          invoice_requested_at?: string | null
+          nfe_chave?: string | null
+          nfe_numero?: string | null
+          nfe_id?: number | null
+          last_error?: string | null
+          last_error_payload?: Json | null
+          dry_run_result?: string | null
+          printed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ml_billing_events: {
+        Row: {
+          id: number
+          ml_shipment_id: string | null
+          type: string
+          message: string
+          payload: Json | null
+          created_at: string
+        }
+        Insert: {
+          id?: number
+          ml_shipment_id?: string | null
+          type: string
+          message: string
+          payload?: Json | null
+          created_at?: string
+        }
+        Update: {
+          id?: number
+          ml_shipment_id?: string | null
+          type?: string
+          message?: string
+          payload?: Json | null
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
