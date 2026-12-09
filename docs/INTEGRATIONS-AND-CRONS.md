@@ -89,6 +89,10 @@ o DANFE (PDF da Magazord, via IPP na laser) e a etiqueta (ZPL do ML, via RAW 910
   chave) ou em "Faturamento Iniciado" (23) não é faturado de novo. Se o POST de faturamento der
   timeout/5xx, **o POST não é repetido**: o envio vai para `AWAITING_NFE`; sem NF até
   `ML_BILLING_NFE_WAIT_TIMEOUT_MINUTES` vira exceção.
+- **Inscrição Estadual não confirmada:** com `ML_BILLING_MZ_PERMITE_IE_NAO_CONFIRMADA=true` o
+  faturamento envia `permiteProsseguirComInscricaoEstadualNaoConfirmada: true` e a Magazord prossegue
+  quando a SEFAZ não confirma a IE de um cliente PJ (equivale a "Sim, continuar" na tela da
+  Magazord). Com `false`, esse caso vira exceção (422).
 - **Modo seguro:** com `ML_BILLING_INVOICE_ENABLED=false` (padrão) tudo roda, inclusive o
   `validate` da Magazord; só o faturamento não acontece. O que seria feito fica em
   `dry_run_result` e no histórico.
